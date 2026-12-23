@@ -19,6 +19,8 @@ et les failles de dépendances déjà suivies en amont.
 
 ## Ce qui est déjà en place
 
+- **Politique de sécurité (CSP) sur la version publiée** : la page ne peut ni charger ni envoyer quoi que ce soit ;
+  même en cas d'injection, aucune donnée locale ne partirait vers un serveur.
 - **Aucune requête réseau à l'ouverture**, polices comprises : tout est embarqué dans le fichier. Le build
   et la CI échouent si une ressource externe réapparaît.
 - **Aucun secret dans le code** : pas de clé d'API, pas de jeton, pas d'adresse personnelle ;
