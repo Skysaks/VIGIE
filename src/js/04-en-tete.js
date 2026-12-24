@@ -7,7 +7,8 @@ function renderHead(){
   var sw=S.st.workspaces.length>1?'<select id="wsSel" class="sel" aria-label="Espace de travail">'+S.st.workspaces.map(function(x){return'<option value="'+x.id+'"'+(x.id===S.ws?" selected":"")+">"+esc(x.name)+"</option>"}).join("")+"</select>":"";
   $("nav").innerHTML=sw+tabs.map(function(t){return'<button data-tab="'+t[0]+'" aria-current="'+(S.tab===t[0])+'">'+t[1]+(t[2]?'<span class="n">'+t[2]+"</span>":"")+"</button>"}).join("");
   var r=S.st.run;
-  $("run").textContent=r.running?"Veille en cours…":(MOCK?"Rejouer la démo":"Lancer la veille");
+  var rl=r.running?["Veille en cours…","En cours…"]:MOCK?(S.st.perso?["Revenir à la démo","Démo"]:["Rejouer la démo","Rejouer"]):["Lancer la veille","Veille"];
+  $("run").setAttribute("aria-label",rl[0]);$("run").innerHTML='<span class="long">'+rl[0]+'</span><span class="court">'+rl[1]+"</span>";
   $("run").disabled=r.running;
   $("runInfo").textContent=r.running?r.message:(r.error?"Veille interrompue : "+r.error:"");
 }

@@ -137,3 +137,18 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .inl:hover,.inl:focus{border-bottom-color:var(--line);outline:none}
 .hero{font-size:clamp(1.7rem,4.6vw,2.4rem);line-height:1.08;font-weight:700}
 select.sel{min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:14px;max-width:220px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr:focus-visible+*,label:has(+.sr:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.court{display:none}
+/* Téléphone : une seule ligne d'onglets à faire défiler, et des barres de score lisibles */
+@media (max-width:640px){
+  .hin{flex-wrap:nowrap;gap:8px;padding:8px 12px}
+  nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  nav::-webkit-scrollbar{display:none}
+  nav button{white-space:nowrap;min-height:44px;padding:0 11px}
+  #run{flex:none;min-height:40px}
+  .long{display:none}.court{display:inline}
+  #runInfo:empty{display:none}
+  .score{grid-template-columns:1fr}
+  .score .big{grid-row:auto;margin-bottom:4px}
+}

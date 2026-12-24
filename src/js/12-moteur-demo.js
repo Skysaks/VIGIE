@@ -1,6 +1,15 @@
 /* ---------- moteur de démonstration embarqué (mêmes règles que le serveur local) ---------- */
 var M=null;
-function mockReset(){M=JSON.parse(JSON.stringify(window.VIGIE_SEED));M.nextEv=1}
+/* Le jeu fictif est daté du jour de sa création : on le décale pour que « il y a 9 jours » reste vrai. */
+function mockReset(){
+  var g=window.VIGIE_SEED,saut=Math.floor((Date.now()-new Date(g.state.workspaces[0].counts.last_run))/864e5)*864e5;
+  M=JSON.parse(JSON.stringify(g),function(k,v){
+    if(typeof v!=="string"||saut<=0)return v;
+    if(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v))return new Date(new Date(v).getTime()+saut).toISOString();
+    if(/^\d{4}-\d\d-\d\d$/.test(v))return new Date(new Date(v).getTime()+saut).toISOString().slice(0,10);
+    return v});
+  M.nextEv=1;
+}
 function refus(m){throw new Error(m)}
 function mNow(){return new Date().toISOString()}
 function mLead(id){var l=M.leads.filter(function(x){return x.id===id})[0];if(!l)refus("Lead introuvable.");return l}
@@ -108,7 +117,10 @@ function cMock(p,q,b){
   refus("Indisponible dans la démonstration.");
 }
 function mock(path,b){
-  if(!M)mockReset();
+  if(!M){M=reprendrePerso();if(!M)mockReset()}
+  var r=mockRoute(path,b);if(b!==undefined)garderPerso();return r;
+}
+function mockRoute(path,b){
   var p=path.split("?")[0],q={};(path.split("?")[1]||"").split("&").forEach(function(x){var y=x.split("=");q[y[0]]=decodeURIComponent(y[1]||"")});
   var view=function(l){var o={};for(var k in l)if(k!=="_text")o[k]=l[k];return o};
   if(p.indexOf("/api/crm/")===0)return cMock(p,q,b);
@@ -143,7 +155,8 @@ function mock(path,b){
   if(p==="/api/suppression/add"){var v=(b.value||"").trim().toLowerCase();if(!v)refus("Adresse ou domaine vide.");M.suppression.unshift({value:v,reason:"ajout manuel"});return{ok:true}}
   if(p==="/api/settings"){["user_name","llm","search","verifier","smtp","webhook"].forEach(function(k){if(b[k]!==undefined)M.state.settings[k]=b[k]});return{settings:M.state.settings}}
   if(p==="/api/workspace/save"){var w=M.state.workspaces[0];w.name=b.name||w.name;w.config=b.config;return{id:w.id}}
-  if(p==="/api/run"){var keep=M.state.settings;mockReset();M.state.settings.user_name=keep.user_name;if(keep.user_name)mock("/api/setup",{name:keep.user_name});M.state.run.stats=window.VIGIE_SEED.stats;S.i=0;return{ok:true}}
+  if(p==="/api/leads/import")return importer(b.text,b.garder);
+  if(p==="/api/run"){oublierPerso();var keep=M.state.settings;mockReset();M.state.settings.user_name=keep.user_name;if(keep.user_name)mock("/api/setup",{name:keep.user_name});M.state.run.stats=window.VIGIE_SEED.stats;S.i=0;return{ok:true}}
   if(p==="/api/suggestions/apply"){var g=b.action||{},cf=M.state.workspaces[0].config,sg2=cf.signals.filter(function(x){return x.type===g.type})[0];if(!sg2)refus("Réglage inconnu.");mActor();var old=sg2.weight;if(g.kind==="weight")sg2.weight=Math.max(0,Math.min(30,old+g.delta));else sg2.active=false;M.suggestions=(M.suggestions||[]).filter(function(x){return x.action.type!==g.type});return{detail:sg2.label+" : "+old+" → "+sg2.weight+" points"}}
   if(p==="/api/import/exclusions"){var items=(b.text||"").split(/[\n;,]+/).map(function(x){return x.trim()}).filter(Boolean),co=0,ad=0;items.forEach(function(x){if(x.indexOf("@")>=0||/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(x)){M.suppression.unshift({value:x.toLowerCase(),reason:"import"});ad++}else{M.state.workspaces[0].config.exclusions.companies.push(x);co++}});return{societes:co,adresses:ad}}
   if(p==="/api/settings/test")refus("Les services externes ne sont pas joignables depuis la démonstration.");

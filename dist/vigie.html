@@ -147,6 +147,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .inl:hover,.inl:focus{border-bottom-color:var(--line);outline:none}
 .hero{font-size:clamp(1.7rem,4.6vw,2.4rem);line-height:1.08;font-weight:700}
 select.sel{min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:14px;max-width:220px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr:focus-visible+*,label:has(+.sr:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.court{display:none}
+/* Téléphone : une seule ligne d'onglets à faire défiler, et des barres de score lisibles */
+@media (max-width:640px){
+  .hin{flex-wrap:nowrap;gap:8px;padding:8px 12px}
+  nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  nav::-webkit-scrollbar{display:none}
+  nav button{white-space:nowrap;min-height:44px;padding:0 11px}
+  #run{flex:none;min-height:40px}
+  .long{display:none}.court{display:inline}
+  #runInfo:empty{display:none}
+  .score{grid-template-columns:1fr}
+  .score .big{grid-row:auto;margin-bottom:4px}
+}
 </style>
 </head>
 <body>
@@ -218,7 +233,8 @@ function renderHead(){
   var sw=S.st.workspaces.length>1?'<select id="wsSel" class="sel" aria-label="Espace de travail">'+S.st.workspaces.map(function(x){return'<option value="'+x.id+'"'+(x.id===S.ws?" selected":"")+">"+esc(x.name)+"</option>"}).join("")+"</select>":"";
   $("nav").innerHTML=sw+tabs.map(function(t){return'<button data-tab="'+t[0]+'" aria-current="'+(S.tab===t[0])+'">'+t[1]+(t[2]?'<span class="n">'+t[2]+"</span>":"")+"</button>"}).join("");
   var r=S.st.run;
-  $("run").textContent=r.running?"Veille en cours…":(MOCK?"Rejouer la démo":"Lancer la veille");
+  var rl=r.running?["Veille en cours…","En cours…"]:MOCK?(S.st.perso?["Revenir à la démo","Démo"]:["Rejouer la démo","Rejouer"]):["Lancer la veille","Veille"];
+  $("run").setAttribute("aria-label",rl[0]);$("run").innerHTML='<span class="long">'+rl[0]+'</span><span class="court">'+rl[1]+"</span>";
   $("run").disabled=r.running;
   $("runInfo").textContent=r.running?r.message:(r.error?"Veille interrompue : "+r.error:"");
 }
@@ -230,6 +246,7 @@ function render(){
   renderHead();
   if(S.st.auth===false)return renderAuth();
   if(!S.ws||S.onb)return renderOnboard();
+  if(S.imp){$("main").className="";$("main").innerHTML=panneauImport();return}
   var m=$("main");m.className=(S.tab==="leads"||S.tab==="suivi"||S.tab==="crm")&&!S.open?"wide":"";
   if(S.open){var l=S.leads.filter(function(x){return x.id===S.open})[0];if(l){m.innerHTML='<button class="link" data-back="1">← Retour</button>'+card(l,null);grow();return}S.open=null}
   if(S.tab==="today")return renderToday();
@@ -263,7 +280,7 @@ function setupCard(){
 }
 function renderToday(){
   var all=queueAll(),q=queue(),ready=by("valide"),sent=by("envoye"),h="";
-  if(MOCK)h+='<p class="demo">Démonstration : sociétés fictives, aucun e-mail réel ne part de cette page.</p>';
+  if(MOCK)h+=S.st.perso?'<p class="demo">Vos sociétés, enregistrées dans ce navigateur. Les messages s\'ouvrent dans votre messagerie.</p>':'<p class="demo">Démonstration : sociétés fictives, aucun e-mail réel ne part de cette page. <button class="link" data-impopen="1">Essayer avec mes sociétés</button></p>';
   var isDemo=!MOCK&&cur().config._demo;
   if(isDemo)h+='<p class="demo">Espace de démonstration, sociétés fictives. <button class="link" data-onb="1">Régler ma vraie offre</button></p>';
   if(!S.st.settings.user_name)h+=setupCard();
@@ -281,7 +298,7 @@ function renderToday(){
   if(sent.length)h+='<div class="section"><h2>En attente de réponse · '+sent.length+"</h2>"+sent.map(function(l){var old=l.sent_at&&(Date.now()-new Date(l.sent_at))>7*864e5;return'<div class="row"><div class="who"><b>'+esc(l.company)+"</b><span>"+esc(l.contact_name||l.contact_email||"")+" · envoyé le "+esc(day(l.sent_at))+(l.step>1?" · relance "+(l.step-1):"")+'</span></div><div class="do"><span class="note">Réponse :</span>'+[["positif","Positive"],["neutre","Neutre"],["negatif","Négative"],["stop","STOP"]].map(function(k){return'<button class="chip" data-reply="'+k[0]+'" data-id="'+l.id+'">'+k[1]+"</button>"}).join("")+(l.step<3?'<button class="chip" data-follow="'+l.id+'"'+(old?' aria-pressed="true"':"")+">Relancer</button>":"")+"</div></div>"}).join("")+"</div>";
   $("main").innerHTML=h;grow();
 }
-function shipLabel(){return S.st.smtp_ready?"Envoyer":(MOCK?"Envoyer (simulé)":"Ouvrir dans Mail")}
+function shipLabel(){return S.st.smtp_ready?"Envoyer":(simule()?"Envoyer (simulé)":"Ouvrir dans Mail")}
 
 function card(l,pos){
   var em=EMAIL[l.email_status||"inconnu"]||EMAIL.inconnu,editable=["a_valider","observe","ecarte","valide","qualifie","enrichi"].indexOf(l.status)>=0,dis=editable?"":" disabled";
@@ -326,8 +343,8 @@ function ship(l){
     return Promise.resolve();
   }
   return api("/api/lead/send",{id:l.id,confirm:true,external:true}).then(function(){
-    if(!MOCK){window.location.href="mailto:"+encodeURIComponent(l.contact_email)+"?subject="+encodeURIComponent(l.draft_subject||"")+"&body="+encodeURIComponent(l.draft_body||"")}
-    toast(MOCK?"Démo : envoi simulé, rien n'est parti.":"Ouvert dans votre messagerie et noté comme envoyé.","Annuler",function(){api("/api/lead/decision",{id:l.id,decision:"annuler"}).then(refresh).catch(fail)},8000);
+    if(!simule()){window.location.href="mailto:"+encodeURIComponent(l.contact_email)+"?subject="+encodeURIComponent(l.draft_subject||"")+"&body="+encodeURIComponent(l.draft_body||"")}
+    toast(simule()?"Démo : envoi simulé, rien n'est parti.":"Ouvert dans votre messagerie et noté comme envoyé.","Annuler",function(){api("/api/lead/decision",{id:l.id,decision:"annuler"}).then(refresh).catch(fail)},8000);
   });
 }
 function go(a,l){
@@ -358,8 +375,8 @@ function autosave(el){
 function renderLeads(){
   var keys=Object.keys(STATUS).filter(function(k){return by(k).length});
   var list=S.filter?by(S.filter):S.leads;
-  var h='<div class="card"><div class="actions" style="justify-content:space-between"><h1 class="h2">Leads</h1>'+(MOCK?"":'<a class="link" href="/api/export.csv?ws='+S.ws+"&status="+encodeURIComponent(S.filter)+'" download>Exporter en CSV</a>')+'</div><div class="reasons"><button class="chip" data-filter="" aria-pressed="'+(S.filter==="")+'">Tous · '+S.leads.length+"</button>"+keys.map(function(k){return'<button class="chip" data-filter="'+k+'" aria-pressed="'+(S.filter===k)+'">'+STATUS[k]+" · "+by(k).length+"</button>"}).join("")+"</div>";
-  h+=list.length?'<div class="scroll"><table><thead><tr><th>Société</th><th>Signal</th><th class="num">Score</th><th>Décideur</th><th>Statut</th></tr></thead><tbody>'+list.map(function(l){return'<tr><td><button class="rowbtn" data-open="'+l.id+'"><b>'+esc(l.company)+"</b></button></td><td>"+esc(sig(l.signal_type))+" · "+esc(ago(l.signal_date))+'</td><td class="num">'+(l.total==null?"–":l.total)+" "+esc(l.tier==="E"?"":l.tier||"")+"</td><td>"+esc(l.contact_name||"–")+"</td><td>"+esc(STATUS[l.status]||l.status)+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">Aucun lead.</p>';
+  var h='<div class="card"><div class="actions" style="justify-content:space-between"><h1 class="h2">Leads</h1>'+'<span class="actions">'+(MOCK?'<button class="btn sm" data-impopen="1">Importer mes sociétés</button><button class="link" data-export="1">Exporter en CSV</button>':'<a class="link" href="/api/export.csv?ws='+S.ws+"&status="+encodeURIComponent(S.filter)+'" download>Exporter en CSV</a>')+"</span>"+'</div><div class="reasons"><button class="chip" data-filter="" aria-pressed="'+(S.filter==="")+'">Tous · '+S.leads.length+"</button>"+keys.map(function(k){return'<button class="chip" data-filter="'+k+'" aria-pressed="'+(S.filter===k)+'">'+STATUS[k]+" · "+by(k).length+"</button>"}).join("")+"</div>";
+  h+=list.length?'<div class="scroll" tabindex="0" role="region" aria-label="Tableau des leads"><table><thead><tr><th>Société</th><th>Signal</th><th class="num">Score</th><th>Décideur</th><th>Statut</th></tr></thead><tbody>'+list.map(function(l){return'<tr><td><button class="rowbtn" data-open="'+l.id+'"><b>'+esc(l.company)+"</b></button></td><td>"+esc(sig(l.signal_type))+" · "+esc(ago(l.signal_date))+'</td><td class="num">'+(l.total==null?"–":l.total)+" "+esc(l.tier==="E"?"":l.tier||"")+"</td><td>"+esc(l.contact_name||"–")+"</td><td>"+esc(STATUS[l.status]||l.status)+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">Aucun lead.</p>';
   $("main").innerHTML=h+"</div>";
 }
 
@@ -372,9 +389,9 @@ function loadSuivi(){
     if((p.suggestions||[]).length)h+='<div class="group"><h3>Vigie a appris de vos décisions</h3><p class="note">Rien ne change sans vous : chaque réglage attend votre accord.</p>'+p.suggestions.map(function(g,i){return'<div class="sug"><div><b>'+esc(g.texte)+"</b><span>"+esc(g.raison)+'</span></div><button class="btn sm primary" data-sug="'+i+'">'+(g.action.kind==="ouvrir"?"Y aller":"Appliquer")+"</button></div>"}).join("")+"</div>";
     S.sugs=p.suggestions||[];
     h+='<div class="group"><h3>À décider</h3>'+(p.conseils.length?p.conseils.map(function(c){return'<p class="note">'+esc(c)+"</p>"}).join(""):'<p class="note">Rien à signaler.</p>')+"</div>";
-    h+='<div class="group"><h3>Par type de signal</h3><div class="scroll"><table><thead><tr><th>Signal</th><th class="num">Leads</th><th class="num">Validés</th><th class="num">Écartés</th><th class="num">Envoyés</th><th class="num">Réponses</th><th class="num">Taux</th></tr></thead><tbody>'+p.par_signal.map(function(s){return"<tr><td>"+esc(s.label)+'</td><td class="num">'+s.leads+'</td><td class="num">'+s.valides+'</td><td class="num">'+s.rejetes+'</td><td class="num">'+s.envoyes+'</td><td class="num">'+s.reponses+'</td><td class="num">'+(s.taux_reponse==null?"–":s.taux_reponse+" %")+"</td></tr>"}).join("")+"</tbody></table></div></div>";
+    h+='<div class="group"><h3>Par type de signal</h3><div class="scroll" tabindex="0" role="region" aria-label="Tableau"><table><thead><tr><th>Signal</th><th class="num">Leads</th><th class="num">Validés</th><th class="num">Écartés</th><th class="num">Envoyés</th><th class="num">Réponses</th><th class="num">Taux</th></tr></thead><tbody>'+p.par_signal.map(function(s){return"<tr><td>"+esc(s.label)+'</td><td class="num">'+s.leads+'</td><td class="num">'+s.valides+'</td><td class="num">'+s.rejetes+'</td><td class="num">'+s.envoyes+'</td><td class="num">'+s.reponses+'</td><td class="num">'+(s.taux_reponse==null?"–":s.taux_reponse+" %")+"</td></tr>"}).join("")+"</tbody></table></div></div>";
     if(p.raisons_rejet.length)h+='<div class="group"><h3>Vos raisons d\'écart</h3><p class="note">'+p.raisons_rejet.map(function(x){return esc(x.raison)+" · "+x.n}).join(" &nbsp; ")+"</p></div>";
-    h+='<details><summary>Journal de veille : ce qui a été lu, et pourquoi c\'est retenu ou non ('+j.length+')</summary><div class="scroll"><table><tbody>'+j.map(function(x){return"<tr><td>"+link(x.url,x.title)+"</td><td>"+esc(day(x.published_at))+"</td><td>"+esc(x.outcome)+"</td></tr>"}).join("")+"</tbody></table></div></details></div>";
+    h+='<details><summary>Journal de veille : ce qui a été lu, et pourquoi c\'est retenu ou non ('+j.length+')</summary><div class="scroll" tabindex="0" role="region" aria-label="Tableau"><table><tbody>'+j.map(function(x){return"<tr><td>"+link(x.url,x.title)+"</td><td>"+esc(day(x.published_at))+"</td><td>"+esc(x.outcome)+"</td></tr>"}).join("")+"</tbody></table></div></details></div>";
     $("main").innerHTML=h;
   }).catch(fail);
 }
@@ -447,7 +464,7 @@ function paintCompany(v){
 function paintCompanies(r){
   var h=crmNav()+(MOCK?"":'<span class="actions"><a class="link" href="/api/crm/export.csv?what=societes" download>Sociétés (CSV)</a><a class="link" href="/api/crm/export.csv?what=contacts" download>Contacts (CSV)</a><a class="link" href="/api/crm/export.csv?what=opportunites" download>Opportunités (CSV)</a></span>')+"</div>";
   h+='<div class="card"><label class="f"><span>Chercher une société, un contact, un e-mail</span><input id="crm_q" data-nosave="1" value="'+esc(C.q)+'"></label>';
-  h+=r.companies.length?'<div class="scroll"><table><thead><tr><th>Société</th><th class="num">Contacts</th><th class="num">En cours</th><th class="num">Gagné</th><th>Dernière activité</th></tr></thead><tbody>'+r.companies.map(function(c){return'<tr><td><button class="rowbtn" data-company="'+c.id+'"><b>'+esc(c.name)+"</b></button>"+(c.blocked?' <span class="pill warn">opposition</span>':"")+'</td><td class="num">'+c.contacts+'</td><td class="num">'+(c.ouvertes?eur(c.en_cours):"–")+'</td><td class="num">'+(c.gagne?eur(c.gagne):"–")+"</td><td>"+esc(when(c.derniere||c.created_at))+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">'+(C.q?"Aucun résultat.":"Les sociétés entrent ici dès qu\'un message validé part. Vous pouvez aussi importer vos contacts.")+"</p>";
+  h+=r.companies.length?'<div class="scroll" tabindex="0" role="region" aria-label="Tableau du CRM"><table><thead><tr><th>Société</th><th class="num">Contacts</th><th class="num">En cours</th><th class="num">Gagné</th><th>Dernière activité</th></tr></thead><tbody>'+r.companies.map(function(c){return'<tr><td><button class="rowbtn" data-company="'+c.id+'"><b>'+esc(c.name)+"</b></button>"+(c.blocked?' <span class="pill warn">opposition</span>':"")+'</td><td class="num">'+c.contacts+'</td><td class="num">'+(c.ouvertes?eur(c.en_cours):"–")+'</td><td class="num">'+(c.gagne?eur(c.gagne):"–")+"</td><td>"+esc(when(c.derniere||c.created_at))+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">'+(C.q?"Aucun résultat.":"Les sociétés entrent ici dès qu\'un message validé part. Vous pouvez aussi importer vos contacts.")+"</p>";
   h+='<details><summary>Importer des contacts</summary><div class="group" style="margin-top:12px"><p class="note">Une ligne par contact : société ; contact ; fonction ; e-mail ; téléphone.</p><label class="f"><span>Lignes à importer</span><textarea id="crm_imp" data-grow="1" data-nosave="1" rows="2"></textarea></label><div class="actions"><button class="btn sm" data-cimp="1">Importer</button></div></div></details></div>';
   $("main").innerHTML=h;grow();var q=$("crm_q");if(C.q&&q){q.focus();q.setSelectionRange(C.q.length,C.q.length)}
 }
@@ -459,7 +476,7 @@ function paintTasks(r){
 function paintReport(r){
   var h=crmNav()+"</div>"+'<div class="card"><h1 class="h2">Chiffres</h1>';
   h+='<div class="tiles"><div><b>'+eur(r.en_cours)+"</b>en cours</div><div><b>"+eur(r.pondere)+"</b>prévision pondérée</div><div><b>"+eur(r.montant_gagne)+"</b>gagné</div><div><b>"+eur(r.gagne_ce_mois)+"</b>gagné ce mois</div><div><b>"+(r.taux_gain==null?"–":r.taux_gain+" %")+"</b>taux de gain</div><div><b>"+(r.cycle_moyen_jours==null?"–":r.cycle_moyen_jours+" j")+"</b>cycle moyen</div></div>";
-  h+='<div class="group"><h3>Ce que rapporte chaque signal</h3><p class="note">Du fait de presse au chiffre d\'affaires : c\'est ce tableau qui dit quels signaux méritent votre temps.</p>'+(r.par_signal.length?'<div class="scroll"><table><thead><tr><th>Signal d\'origine</th><th class="num">Opportunités</th><th class="num">Gagnées</th><th class="num">Perdues</th><th class="num">En cours</th><th class="num">Gagné</th></tr></thead><tbody>'+r.par_signal.map(function(x){return"<tr><td>"+esc(x.signal==="manuel"?"Créées à la main":sig(x.signal))+'</td><td class="num">'+x.opportunites+'</td><td class="num">'+x.gagnees+'</td><td class="num">'+x.perdues+'</td><td class="num">'+eur(x.en_cours)+'</td><td class="num">'+eur(x.montant_gagne)+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">Aucune opportunité pour l\'instant.</p>')+"</div>";
+  h+='<div class="group"><h3>Ce que rapporte chaque signal</h3><p class="note">Du fait de presse au chiffre d\'affaires : c\'est ce tableau qui dit quels signaux méritent votre temps.</p>'+(r.par_signal.length?'<div class="scroll" tabindex="0" role="region" aria-label="Tableau du CRM"><table><thead><tr><th>Signal d\'origine</th><th class="num">Opportunités</th><th class="num">Gagnées</th><th class="num">Perdues</th><th class="num">En cours</th><th class="num">Gagné</th></tr></thead><tbody>'+r.par_signal.map(function(x){return"<tr><td>"+esc(x.signal==="manuel"?"Créées à la main":sig(x.signal))+'</td><td class="num">'+x.opportunites+'</td><td class="num">'+x.gagnees+'</td><td class="num">'+x.perdues+'</td><td class="num">'+eur(x.en_cours)+'</td><td class="num">'+eur(x.montant_gagne)+"</td></tr>"}).join("")+"</tbody></table></div>":'<p class="note">Aucune opportunité pour l\'instant.</p>')+"</div>";
   if(r.a_surveiller.length)h+='<div class="group"><h3>À surveiller</h3>'+r.a_surveiller.map(function(d){return'<div class="row"><div class="who"><b>'+esc(d.company)+"</b><span>"+esc(d.title)+" · "+eur(d.amount)+" · "+esc(d.alert)+'</span></div><div class="do"><button class="chip" data-deal="'+d.id+'">Ouvrir</button></div></div>'}).join("")+"</div>";
   if(r.raisons_perte.length)h+='<div class="group"><h3>Pourquoi vous perdez</h3><p class="note">'+r.raisons_perte.map(function(x){return esc(x.raison)+" · "+x.n}).join(" &nbsp; ")+"</p></div>";
   $("main").innerHTML=h+"</div>";
@@ -526,7 +543,7 @@ function saveSettings(){
 /* ---------- événements ---------- */
 document.addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;var d=b.dataset,l;
-  if(d.tab){S.tab=d.tab;S.open=null;return render()}
+  if(d.tab){S.imp=false;S.tab=d.tab;S.open=null;return render()}
   if(d.auth){S.authMode=d.auth;return render()}
   if(d.cv){C.view=d.cv;C.deal=null;C.company=null;C.add=false;return render()}
   if(d.cback){C.deal=null;C.company=null;C.add=false;C.lose=false;C.view=d.cback==="2"?"companies":"board";return render()}
@@ -588,7 +605,7 @@ document.addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="wsSel"){S.ws=parseInt(t.value,10);S.i=0;S.open=null;return refresh()}
   if(t.id==="ob_metier"){var o=t.options[t.selectedIndex];$("ob_offer").placeholder=o.dataset.ex||"";return}
-  if(t.closest("#auth")||t.closest("#onboard")||t.closest("#newDeal")||t.closest("#newContact"))return;
+  if(t.closest("#importLeads")||t.closest("#auth")||t.closest("#onboard")||t.closest("#newDeal")||t.closest("#newContact"))return;
   if(t.dataset.df){var bd={id:C.deal};bd[t.dataset.df]=t.dataset.df==="contact_id"?(parseInt(t.value,10)||null):t.value;return api("/api/crm/deal/save",bd).then(function(){toast("Enregistré.")}).catch(fail)}
   if(t.dataset.cf){var bc={id:C.company};bc[t.dataset.cf]=t.value;return api("/api/crm/company/save",bc).then(function(){toast("Enregistré.")}).catch(fail)}
   if(t.id==="crm_q"){C.q=t.value;return render()}
@@ -613,7 +630,16 @@ document.addEventListener("keydown",function(e){
 
 /* ---------- moteur de démonstration embarqué (mêmes règles que le serveur local) ---------- */
 var M=null;
-function mockReset(){M=JSON.parse(JSON.stringify(window.VIGIE_SEED));M.nextEv=1}
+/* Le jeu fictif est daté du jour de sa création : on le décale pour que « il y a 9 jours » reste vrai. */
+function mockReset(){
+  var g=window.VIGIE_SEED,saut=Math.floor((Date.now()-new Date(g.state.workspaces[0].counts.last_run))/864e5)*864e5;
+  M=JSON.parse(JSON.stringify(g),function(k,v){
+    if(typeof v!=="string"||saut<=0)return v;
+    if(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v))return new Date(new Date(v).getTime()+saut).toISOString();
+    if(/^\d{4}-\d\d-\d\d$/.test(v))return new Date(new Date(v).getTime()+saut).toISOString().slice(0,10);
+    return v});
+  M.nextEv=1;
+}
 function refus(m){throw new Error(m)}
 function mNow(){return new Date().toISOString()}
 function mLead(id){var l=M.leads.filter(function(x){return x.id===id})[0];if(!l)refus("Lead introuvable.");return l}
@@ -721,7 +747,10 @@ function cMock(p,q,b){
   refus("Indisponible dans la démonstration.");
 }
 function mock(path,b){
-  if(!M)mockReset();
+  if(!M){M=reprendrePerso();if(!M)mockReset()}
+  var r=mockRoute(path,b);if(b!==undefined)garderPerso();return r;
+}
+function mockRoute(path,b){
   var p=path.split("?")[0],q={};(path.split("?")[1]||"").split("&").forEach(function(x){var y=x.split("=");q[y[0]]=decodeURIComponent(y[1]||"")});
   var view=function(l){var o={};for(var k in l)if(k!=="_text")o[k]=l[k];return o};
   if(p.indexOf("/api/crm/")===0)return cMock(p,q,b);
@@ -756,13 +785,115 @@ function mock(path,b){
   if(p==="/api/suppression/add"){var v=(b.value||"").trim().toLowerCase();if(!v)refus("Adresse ou domaine vide.");M.suppression.unshift({value:v,reason:"ajout manuel"});return{ok:true}}
   if(p==="/api/settings"){["user_name","llm","search","verifier","smtp","webhook"].forEach(function(k){if(b[k]!==undefined)M.state.settings[k]=b[k]});return{settings:M.state.settings}}
   if(p==="/api/workspace/save"){var w=M.state.workspaces[0];w.name=b.name||w.name;w.config=b.config;return{id:w.id}}
-  if(p==="/api/run"){var keep=M.state.settings;mockReset();M.state.settings.user_name=keep.user_name;if(keep.user_name)mock("/api/setup",{name:keep.user_name});M.state.run.stats=window.VIGIE_SEED.stats;S.i=0;return{ok:true}}
+  if(p==="/api/leads/import")return importer(b.text,b.garder);
+  if(p==="/api/run"){oublierPerso();var keep=M.state.settings;mockReset();M.state.settings.user_name=keep.user_name;if(keep.user_name)mock("/api/setup",{name:keep.user_name});M.state.run.stats=window.VIGIE_SEED.stats;S.i=0;return{ok:true}}
   if(p==="/api/suggestions/apply"){var g=b.action||{},cf=M.state.workspaces[0].config,sg2=cf.signals.filter(function(x){return x.type===g.type})[0];if(!sg2)refus("Réglage inconnu.");mActor();var old=sg2.weight;if(g.kind==="weight")sg2.weight=Math.max(0,Math.min(30,old+g.delta));else sg2.active=false;M.suggestions=(M.suggestions||[]).filter(function(x){return x.action.type!==g.type});return{detail:sg2.label+" : "+old+" → "+sg2.weight+" points"}}
   if(p==="/api/import/exclusions"){var items=(b.text||"").split(/[\n;,]+/).map(function(x){return x.trim()}).filter(Boolean),co=0,ad=0;items.forEach(function(x){if(x.indexOf("@")>=0||/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(x)){M.suppression.unshift({value:x.toLowerCase(),reason:"import"});ad++}else{M.state.workspaces[0].config.exclusions.companies.push(x);co++}});return{societes:co,adresses:ad}}
   if(p==="/api/settings/test")refus("Les services externes ne sont pas joignables depuis la démonstration.");
   refus("Indisponible dans la démonstration.");
 }
 
+/* ---------- vos sociétés : import, score avec la même grille, export CSV ---------- */
+var CLE_PERSO="vigie-perso-v1";
+var COLONNES=[["company","Société",/^(societe|entreprise|company|nom)$/],["signal","Signal",/^(signal|actualite|evenement|titre|news)/],["date","Date",/^(date|publie)/],["sector","Secteur",/^(secteur|activite|industry)/],["size","Effectif",/^(effectif|salaries|taille|size)/],["city","Ville",/^(ville|zone|region|pays|city)/],["contact_name","Décideur",/^(decideur|contact|nom du contact)/],["contact_role","Fonction",/^(fonction|poste|role)/],["contact_email","E-mail",/^(e-?mail|adresse)/],["url","Source",/^(source|lien|url)/]];
+function sansAccent(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘]/g,"'").trim()}
+/** Découpe un CSV (point-virgule, tabulation ou virgule), guillemets compris. */
+function lireCsv(texte){
+  var t=String(texte||"").replace(/^\ufeff/,"").replace(/\r\n?/g,"\n"),un=t.split("\n")[0]||"",sep=un.indexOf("\t")>=0?"\t":un.indexOf(";")>=0?";":",",rows=[],row=[],v="",q=false;
+  for(var i=0;i<t.length;i++){var c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+    else if(c==='"'&&!v.trim()){q=true;v=""}else if(c===sep){row.push(v.trim());v=""}else if(c==="\n"){row.push(v.trim());rows.push(row);row=[];v=""}else v+=c}
+  row.push(v.trim());rows.push(row);
+  return rows.filter(function(r){return r.some(Boolean)});
+}
+function lireSocietes(texte){
+  var rows=lireCsv(texte);if(!rows.length)return[];
+  var ordre=rows[0].map(function(h){var k=COLONNES.filter(function(c){return c[2].test(sansAccent(h))})[0];return k?k[0]:null}),entete=ordre.indexOf("company")>=0&&ordre.filter(Boolean).length>=2;
+  if(entete)rows.shift();else ordre=COLONNES.map(function(c){return c[0]});
+  return rows.map(function(r){var o={};ordre.forEach(function(k,i){if(k&&r[i])o[k]=r[i]});return o}).filter(function(o){return o.company});
+}
+function lireDate(s){
+  var m;s=String(s||"").trim();if(!s)return null;
+  if((m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/)))s=m[3]+"-"+("0"+m[2]).slice(-2)+"-"+("0"+m[1]).slice(-2);
+  var d=new Date(/^\d{4}-\d{2}-\d{2}$/.test(s)?s+"T09:00:00":s);return isNaN(d)?null:d.toISOString();
+}
+/** Applique la grille : adéquation sur 40, besoin sur 60. Un point sans preuve vaut zéro. */
+function noter(o,cfg){
+  var texte=[o.signal,o.sector,o.city].filter(Boolean).join(". "),plat=sansAccent(texte+" "+o.company),t=cfg.targets,d=[],src=o.url||"votre import";
+  var a=function(axe,critere,points,max,preuve){d.push({axe:axe,critere:critere,points:points,max:max,preuve:preuve,source:src})};
+  var trouve=function(l){return(l||[]).filter(function(k){return k&&plat.indexOf(sansAccent(k))>=0})[0]};
+  var sec=trouve(t.sectors);a("fit","Secteur cible",sec||!t.sectors.length?15:0,15,sec?"« "+sec+" » présent dans vos données":t.sectors.length?"secteur absent de vos données ou hors cible":"aucun secteur imposé");
+  var geo=trouve(t.geos);a("fit","Zone géographique",geo||!t.geos.length?10:0,10,geo?geo:t.geos.length?"hors des zones choisies":"aucune zone imposée par l'espace");
+  var n=parseInt(String(o.size||"").replace(/\s/g,""),10),dans=n>=(t.size_min||0)&&n<=(t.size_max||1e9);a("fit","Taille de la société",dans?10:0,10,isNaN(n)?"effectif non renseigné":n+" salariés (cible : "+t.size_min+" à "+t.size_max+")");
+  a("fit","Décideur identifié",o.contact_name?5:0,5,o.contact_name?o.contact_name+(o.contact_role?", "+o.contact_role:""):"aucun décideur renseigné");
+  var sg=cfg.signals.filter(function(g){return g.active!==false&&g.keywords.some(function(k){return sansAccent(o.signal).indexOf(sansAccent(k))>=0})}).sort(function(x,y){return y.weight-x.weight})[0];
+  a("need","Type de signal : "+(sg?sg.label:"non reconnu"),sg?sg.weight:0,30,sg?o.signal:"aucun mot-clé de vos signaux dans la phrase");
+  var iso=lireDate(o.date),age=iso?Math.floor((Date.now()-new Date(iso))/864e5):null;
+  a("need","Fraîcheur",age===null||age<0?0:age<=14?15:age<=30?10:age<=45?5:0,15,age===null?"date non renseignée":age<0?"date dans le futur":age===0?"aujourd'hui":"il y a "+age+" jours");
+  var ech=(o.signal||"").match(/\b(d'ici|avant|en|au) (janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|printemps|20\d\d)[^.,;]*/i);a("need","Échéance annoncée",ech?5:0,5,ech?ech[0]:"aucune échéance dans la phrase");
+  var amp=(o.signal||"").match(/\d[\d\s.,]*\s*(millions?|M€|k€|€|m²|postes|emplois|personnes|salariés|sites|%)/i);a("need","Ampleur chiffrée",amp?5:0,5,amp?amp[0].trim():"aucun chiffre dans la phrase");
+  var lien=(cfg.need_keywords||[]).filter(function(k){return sansAccent(o.signal).indexOf(sansAccent(k))>=0})[0];a("need","Lien direct avec l'offre",lien?5:0,5,lien?"« "+lien+" » dans la phrase":"aucun mot de l'offre dans la phrase");
+  var somme=function(axe){return d.filter(function(x){return x.axe===axe}).reduce(function(s,x){return s+x.points},0)},f=somme("fit"),b=somme("need"),tot=f+b,th=cfg.thresholds;
+  return{detail:d,fit:f,need:b,total:tot,tier:tot>=th.a?"A":tot>=th.b?"B":tot>=th.c?"C":"D",signal:sg||null,date:iso};
+}
+function importer(texte,garder){
+  var liste=lireSocietes(texte),cfg=M.state.workspaces[0].config,exclu=0,double=0,ajout=0;
+  if(!liste.length)refus("Aucune société lue. Mettez une société par ligne.");if(liste.length>500)refus("500 sociétés au maximum par import.");
+  if(!garder){M.leads=[];M.events={};M.journal=[];M.crm.companies=[];M.crm.contacts=[];M.crm.deals=[];M.crm.tasks=[];M.crm.acts=[];M.suggestions=[]}
+  var id=M.leads.reduce(function(m,l){return Math.max(m,l.id)},0);
+  liste.forEach(function(o){
+    var k=cKey(o.company);
+    if(cfg.exclusions.companies.some(function(c){return cKey(c)===k})||cfg.exclusions.keywords.some(function(w){return sansAccent(o.signal).indexOf(sansAccent(w))>=0})){exclu++;return}
+    if(M.leads.some(function(l){return cKey(l.company)===k})){double++;return}
+    var s=noter(o,cfg),nom=(o.contact_name||"").split(" ")[0],hi=nom?"Bonjour "+nom+", ":"Bonjour, ",phrase=(o.signal||"").replace(/[ .]+$/,""),peremption=s.signal&&s.date?new Date(new Date(s.date).getTime()+s.signal.shelf_days*864e5):null;
+    var l={id:++id,company:o.company,company_key:k,signal_type:s.signal?s.signal.type:"",signal_title:phrase||"Aucun signal renseigné",signal_summary:phrase,signal_quote:phrase,signal_url:/^https?:\/\//.test(o.url||"")?o.url:"",signal_source:/^https?:\/\//.test(o.url||"")?o.url.split("/")[2]:(o.url||"votre import"),signal_date:s.date,extraction:"import",step:1,fit:s.fit,need:s.need,total:s.total,tier:s.tier,score_detail:s.detail,contact_name:o.contact_name||null,contact_role:o.contact_role||null,contact_email:o.contact_email||null,email_status:o.contact_email?"saisi":"inconnu",email_note:o.contact_email?"adresse fournie dans votre import":"",contact_source:"import",draft_warnings:[],created_at:mNow(),expires_at:peremption?peremption.toISOString():null,_text:[o.signal,o.size,o.city].join(" "),events:[]};
+    if(phrase){mTemplate(l,1);if(!/^https?:/.test(o.url||""))l.draft_body=l.draft_body.replace("J'ai lu dans "+l.signal_source+" : « "+phrase+" »","J'ai noté cette actualité : « "+phrase+" »");mWarn(l);
+      l.draft_call=hi+cfg.tone.sender_name+(cfg.tone.sender_company?" de "+cfg.tone.sender_company:"")+". Je vous appelle pour une raison précise : « "+phrase+" ». "+cfg.value_prop+" Est-ce le bon moment pour en parler deux minutes ?";
+      l.draft_linkedin=hi+"j'ai vu que « "+phrase+" ». "+cfg.value_prop+" Ouvert à un échange ?"}
+    var perime=peremption&&peremption<new Date();
+    l.status=perime?"expire":!phrase||s.total<cfg.thresholds.c?"ecarte":s.total<cfg.thresholds.b?"observe":"a_valider";
+    M.leads.push(l);mEv(l.id,"moteur","importé","score "+s.total+" sur 100");ajout++;
+  });
+  M.state.perso=true;garderPerso();S.i=0;
+  return{ajoutees:ajout,a_valider:M.leads.filter(function(l){return l.status==="a_valider"}).length,exclues:exclu,doublons:double};
+}
+function garderPerso(){if(!M||!M.state.perso)return;try{localStorage.setItem(CLE_PERSO,JSON.stringify(M))}catch(e){}}
+function reprendrePerso(){try{var x=JSON.parse(localStorage.getItem(CLE_PERSO)||"null");return x&&x.state&&x.state.perso&&Array.isArray(x.leads)?x:null}catch(e){return null}}
+function oublierPerso(){try{localStorage.removeItem(CLE_PERSO)}catch(e){}}
+function simule(){return MOCK&&!(S.st&&S.st.perso)}
+
+/** Une cellule qui commence par = + - @ serait exécutée comme formule par un tableur : on la neutralise. */
+function cellule(v){v=v==null?"":String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return/[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvLeads(liste){
+  var C=[["Société","company"],["Score","total"],["Rang","tier"],["Statut","status"],["Signal","signal_title"],["Type",function(l){return sig(l.signal_type)}],["Date",function(l){return(l.signal_date||"").slice(0,10)}],["Décideur","contact_name"],["Fonction","contact_role"],["E-mail","contact_email"],["Objet","draft_subject"],["Message","draft_body"],["Accroche d'appel","draft_call"],["Source","signal_url"]];
+  return"\ufeff"+[C.map(function(c){return c[0]})].concat(liste.map(function(l){return C.map(function(c){var v=typeof c[1]==="function"?c[1](l):c[1]==="status"?STATUS[l.status]||l.status:l[c[1]];return v})})).map(function(r){return r.map(cellule).join(";")}).join("\r\n");
+}
+function telecharger(nom,texte){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texte],{type:"text/csv;charset=utf-8"}));a.download=nom;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000)}
+
+var EXEMPLE_IMPORT="Société;Signal;Date;Secteur;Effectif;Ville;Décideur;Fonction;E-mail\n";
+function panneauImport(){
+  var j=function(n){return new Date(Date.now()-n*864e5).toLocaleDateString("fr-FR")},ex=EXEMPLE_IMPORT+"Atelier Rive;Atelier Rive ouvre un entrepôt et va recruter 40 personnes d'ici mars;"+j(4)+";logistique;120;Lyon;Ana Roche;Directrice des opérations;ana.roche@atelier-rive.example";
+  return'<form class="card" id="importLeads"><div><h1 class="h2">Importer mes sociétés</h1><p class="note" style="margin-top:6px">Une société par ligne, avec la phrase qui justifie de l\'appeler maintenant. Vigie note chaque ligne avec votre grille et prépare les messages. Tout reste dans ce navigateur.</p></div><label class="f"><span>Collez depuis un tableur, ou choisissez un fichier CSV</span><textarea id="imp_leads" data-nosave="1" rows="6" spellcheck="false" placeholder="'+esc(ex)+'"></textarea></label><div class="actions"><button class="btn primary" type="submit">Noter ces sociétés</button><label class="btn" for="imp_file" style="cursor:pointer">Choisir un fichier</label><input id="imp_file" type="file" accept=".csv,.txt,text/csv" data-nosave="1" class="sr"><button class="link" type="button" data-impex="1">Remplir avec un exemple</button><button class="link" type="button" data-impclose="1">Annuler</button></div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="imp_keep" data-nosave="1"> Garder aussi les sociétés déjà présentes</label><p class="note">La note dépend de votre offre et de vos cibles : réglez-les dans Réglages avant l\'import.</p></form>';
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.impopen){S.imp=true;window.scrollTo(0,0);render();var t=$("imp_leads");if(t)t.focus()}
+  if(b.dataset.impclose){S.imp=false;render()}
+  if(b.dataset.impex){$("imp_leads").value=$("imp_leads").placeholder}
+  if(b.dataset.export){telecharger("vigie-leads.csv",csvLeads(S.filter?by(S.filter):S.leads));toast("Export téléchargé.")}
+});
+document.addEventListener("change",function(e){
+  if(e.target.id!=="imp_file"||!e.target.files[0])return;
+  var r=new FileReader();r.onload=function(){$("imp_leads").value=r.result};r.onerror=function(){fail(new Error("Fichier illisible."))};r.readAsText(e.target.files[0]);
+});
+document.addEventListener("submit",function(e){
+  if(e.target.id!=="importLeads")return;e.preventDefault();
+  api("/api/leads/import",{text:$("imp_leads").value,garder:$("imp_keep").checked}).then(function(r){
+    S.imp=false;S.filter="";S.tab=r.a_valider?"today":"leads";
+    toast(r.ajoutees+" société"+(r.ajoutees>1?"s":"")+" notée"+(r.ajoutees>1?"s":"")+", "+r.a_valider+" à valider"+(r.exclues?", "+r.exclues+" exclue(s)":"")+(r.doublons?", "+r.doublons+" en double":"")+".",null,null,6000);
+    return refresh();
+  }).catch(fail);
+});
 /* ---------- démarrage ---------- */
 refresh().then(function(){
   if(MOCK)return;

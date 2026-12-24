@@ -1,6 +1,6 @@
 # Architecture
 
-Vigie est l'interface d'un outil de prospection B2B, en JavaScript sans dépendance, livrée en un seul fichier HTML (`dist/vigie.html`, ≈ 147 Ko). Elle parle soit à un serveur, soit à un moteur de démonstration embarqué qui en reproduit les règles. Ce document décrit la chaîne de build, la couche d'accès aux données, le cycle de vie d'un lead et les garde-fous.
+Vigie est l'interface d'un outil de prospection B2B, en JavaScript sans dépendance, livrée en un seul fichier HTML (`dist/vigie.html`, ≈ 162 Ko). Elle parle soit à un serveur, soit à un moteur de démonstration embarqué qui en reproduit les règles. Ce document décrit la chaîne de build, la couche d'accès aux données, le cycle de vie d'un lead et les garde-fous.
 
 ## De `src/` à `dist/`
 
@@ -31,8 +31,9 @@ src/js/*.js ──────┘     • <script src> d'un même data-bundle �
 | `09-crm.js` | pipeline, sociétés, opportunités, tâches, chiffres |
 | `10-reglages.js` | espace de travail : offre, cibles, signaux et poids, ton, seuils, sources ; liste d'opposition |
 | `11-evenements.js` | délégation d'événements, raccourcis clavier, authentification côté serveur |
-| `12-moteur-demo.js` | moteur embarqué : mêmes routes, mêmes règles, état en mémoire |
-| `13-demarrage.js` | premier chargement, veille automatique si la dernière collecte date de plus de 12 h |
+| `12-moteur-demo.js` | moteur embarqué : mêmes routes, mêmes règles ; dates du jeu fictif ramenées à aujourd'hui |
+| `13-import-export.js` | lecture CSV, grille `noter` (40 + 60), brouillons, enregistrement `localStorage` (`vigie-perso-v1`), export qui neutralise les formules de tableur |
+| `14-demarrage.js` | premier chargement, veille automatique si la dernière collecte date de plus de 12 h |
 
 ## Couche d'accès aux données
 
@@ -71,6 +72,7 @@ qualifié → enrichi → à valider ──┬── prêt à partir → envoyé
 | Fichier | Vérifie |
 |---|---|
 | `tests/build.test.mjs` | `dist/` à jour, document complet (langue, encodage, viewport, titre, description), aucune ressource externe, aucun fichier orphelin dans `src/`, aucune donnée personnelle |
+| `tests/import.test.mjs` | import (séparateurs, guillemets, colonnes manquantes), score, export |
 | `tests/e2e/app.spec.mjs` | ouverture hors ligne sans erreur ni requête, absence de débordement horizontal, parcours des cinq sections, des trois canaux, report et validation d'une fiche, relance de la démonstration ; en 1440 × 900 et en 390 × 844 tactile |
 
 Les parcours sont décrits dans `build.config.json` (`e2e.flows`), ce qui garde le fichier de test générique.

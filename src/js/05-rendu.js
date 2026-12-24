@@ -3,6 +3,7 @@ function render(){
   renderHead();
   if(S.st.auth===false)return renderAuth();
   if(!S.ws||S.onb)return renderOnboard();
+  if(S.imp){$("main").className="";$("main").innerHTML=panneauImport();return}
   var m=$("main");m.className=(S.tab==="leads"||S.tab==="suivi"||S.tab==="crm")&&!S.open?"wide":"";
   if(S.open){var l=S.leads.filter(function(x){return x.id===S.open})[0];if(l){m.innerHTML='<button class="link" data-back="1">← Retour</button>'+card(l,null);grow();return}S.open=null}
   if(S.tab==="today")return renderToday();
@@ -36,7 +37,7 @@ function setupCard(){
 }
 function renderToday(){
   var all=queueAll(),q=queue(),ready=by("valide"),sent=by("envoye"),h="";
-  if(MOCK)h+='<p class="demo">Démonstration : sociétés fictives, aucun e-mail réel ne part de cette page.</p>';
+  if(MOCK)h+=S.st.perso?'<p class="demo">Vos sociétés, enregistrées dans ce navigateur. Les messages s\'ouvrent dans votre messagerie.</p>':'<p class="demo">Démonstration : sociétés fictives, aucun e-mail réel ne part de cette page. <button class="link" data-impopen="1">Essayer avec mes sociétés</button></p>';
   var isDemo=!MOCK&&cur().config._demo;
   if(isDemo)h+='<p class="demo">Espace de démonstration, sociétés fictives. <button class="link" data-onb="1">Régler ma vraie offre</button></p>';
   if(!S.st.settings.user_name)h+=setupCard();
@@ -54,7 +55,7 @@ function renderToday(){
   if(sent.length)h+='<div class="section"><h2>En attente de réponse · '+sent.length+"</h2>"+sent.map(function(l){var old=l.sent_at&&(Date.now()-new Date(l.sent_at))>7*864e5;return'<div class="row"><div class="who"><b>'+esc(l.company)+"</b><span>"+esc(l.contact_name||l.contact_email||"")+" · envoyé le "+esc(day(l.sent_at))+(l.step>1?" · relance "+(l.step-1):"")+'</span></div><div class="do"><span class="note">Réponse :</span>'+[["positif","Positive"],["neutre","Neutre"],["negatif","Négative"],["stop","STOP"]].map(function(k){return'<button class="chip" data-reply="'+k[0]+'" data-id="'+l.id+'">'+k[1]+"</button>"}).join("")+(l.step<3?'<button class="chip" data-follow="'+l.id+'"'+(old?' aria-pressed="true"':"")+">Relancer</button>":"")+"</div></div>"}).join("")+"</div>";
   $("main").innerHTML=h;grow();
 }
-function shipLabel(){return S.st.smtp_ready?"Envoyer":(MOCK?"Envoyer (simulé)":"Ouvrir dans Mail")}
+function shipLabel(){return S.st.smtp_ready?"Envoyer":(simule()?"Envoyer (simulé)":"Ouvrir dans Mail")}
 
 function card(l,pos){
   var em=EMAIL[l.email_status||"inconnu"]||EMAIL.inconnu,editable=["a_valider","observe","ecarte","valide","qualifie","enrichi"].indexOf(l.status)>=0,dis=editable?"":" disabled";

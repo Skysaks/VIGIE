@@ -3,9 +3,11 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const config = JSON.parse(readFileSync(join(ROOT, 'build.config.json'), 'utf8'));
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const IGNORE = (config.e2e?.ignoreConsole ?? []).map((s) => new RegExp(s));
 
 async function open(page, entry) {
@@ -23,11 +25,21 @@ async function open(page, entry) {
   return { errors, requests };
 }
 
+// Accessibilité (WCAG 2 A et AA) contrôlée après chaque geste ; second passage si une animation est en cours.
+async function defauts(page) {
+  if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(AXE);
+  const passer = () => page.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations
+    .map((v) => `${v.id} : ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`));
+  let liste = await passer();
+  if (liste.length) { await page.waitForTimeout(900); liste = await passer(); }
+  return liste;
+}
+
 async function run(page, steps = []) {
-  for (const step of steps) {
+  for (const [i, step] of steps.entries()) {
     if (step.repeat) {
       // Clique tant que l'élément est visible (assistant d'accueil en plusieurs écrans, par exemple).
-      for (let i = 0; i < (step.max ?? 10); i++) {
+      for (let n = 0; n < (step.max ?? 10); n++) {
         const el = page.locator(step.repeat).first();
         if (!(await el.isVisible())) break;
         await el.click();
@@ -40,6 +52,7 @@ async function run(page, steps = []) {
     if (step.see) await expect(page.locator(step.see).first()).toBeVisible();
     if (step.text) await expect(page.locator(step.text[0]).first()).toContainText(step.text[1]);
     await page.waitForTimeout(step.wait ?? 250);
+    expect.soft(await defauts(page), `accessibilité, étape ${i + 1}`).toEqual([]);
   }
 }
 

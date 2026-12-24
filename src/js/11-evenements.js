@@ -1,7 +1,7 @@
 /* ---------- événements ---------- */
 document.addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;var d=b.dataset,l;
-  if(d.tab){S.tab=d.tab;S.open=null;return render()}
+  if(d.tab){S.imp=false;S.tab=d.tab;S.open=null;return render()}
   if(d.auth){S.authMode=d.auth;return render()}
   if(d.cv){C.view=d.cv;C.deal=null;C.company=null;C.add=false;return render()}
   if(d.cback){C.deal=null;C.company=null;C.add=false;C.lose=false;C.view=d.cback==="2"?"companies":"board";return render()}
@@ -63,7 +63,7 @@ document.addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="wsSel"){S.ws=parseInt(t.value,10);S.i=0;S.open=null;return refresh()}
   if(t.id==="ob_metier"){var o=t.options[t.selectedIndex];$("ob_offer").placeholder=o.dataset.ex||"";return}
-  if(t.closest("#auth")||t.closest("#onboard")||t.closest("#newDeal")||t.closest("#newContact"))return;
+  if(t.closest("#importLeads")||t.closest("#auth")||t.closest("#onboard")||t.closest("#newDeal")||t.closest("#newContact"))return;
   if(t.dataset.df){var bd={id:C.deal};bd[t.dataset.df]=t.dataset.df==="contact_id"?(parseInt(t.value,10)||null):t.value;return api("/api/crm/deal/save",bd).then(function(){toast("Enregistré.")}).catch(fail)}
   if(t.dataset.cf){var bc={id:C.company};bc[t.dataset.cf]=t.value;return api("/api/crm/company/save",bc).then(function(){toast("Enregistré.")}).catch(fail)}
   if(t.id==="crm_q"){C.q=t.value;return render()}

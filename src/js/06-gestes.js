@@ -8,8 +8,8 @@ function ship(l){
     return Promise.resolve();
   }
   return api("/api/lead/send",{id:l.id,confirm:true,external:true}).then(function(){
-    if(!MOCK){window.location.href="mailto:"+encodeURIComponent(l.contact_email)+"?subject="+encodeURIComponent(l.draft_subject||"")+"&body="+encodeURIComponent(l.draft_body||"")}
-    toast(MOCK?"Démo : envoi simulé, rien n'est parti.":"Ouvert dans votre messagerie et noté comme envoyé.","Annuler",function(){api("/api/lead/decision",{id:l.id,decision:"annuler"}).then(refresh).catch(fail)},8000);
+    if(!simule()){window.location.href="mailto:"+encodeURIComponent(l.contact_email)+"?subject="+encodeURIComponent(l.draft_subject||"")+"&body="+encodeURIComponent(l.draft_body||"")}
+    toast(simule()?"Démo : envoi simulé, rien n'est parti.":"Ouvert dans votre messagerie et noté comme envoyé.","Annuler",function(){api("/api/lead/decision",{id:l.id,decision:"annuler"}).then(refresh).catch(fail)},8000);
   });
 }
 function go(a,l){

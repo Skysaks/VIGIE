@@ -4,6 +4,8 @@
 
 > **EN** — A B2B prospecting cockpit: it spots buying signals (site openings, fundraising, hiring), scores each company on fit and need, drafts the e-mail, call script and LinkedIn note — and nothing leaves until a named person validates it.
 
+[README in English](README.en.md)
+
 **Démonstration** : [skysaks.github.io/VIGIE](https://skysaks.github.io/VIGIE/) · fichier autonome : [`dist/vigie.html`](dist/vigie.html) (à télécharger et ouvrir, hors ligne). Sociétés, personnes et adresses fictives (domaines `.example`).
 
 ![Vigie sur ordinateur : la fiche du jour, score, contact et message préparé](docs/captures/index-bureau.png)
@@ -23,6 +25,7 @@ La prospection automatisée envoie beaucoup et mal : messages génériques, chif
 
 - **File du jour** bornée (10 fiches par défaut) : d'abord ce qui périme dans la semaine, puis les meilleurs scores ; chaque signal a une durée de vie selon son type.
 - **Fiche** : signal cité avec sa source, score détaillé, décideur et statut de son adresse (vérifiée, publiée, saisie, générique, déduite), trois canaux de message, raccourci `⌘↵` pour valider et envoyer.
+- **Vos sociétés dans la démonstration** : collez un tableau ou ouvrez un CSV ; chaque ligne est notée sur 100, preuve à l'appui, et ses trois messages sont préparés. Rien ne quitte le navigateur. Export CSV en un clic.
 - **Garde-fous** : liste d'opposition, délai de carence entre deux contacts d'une même société, exclusions, validation impossible sans nom d'utilisateur.
 - **CRM intégré** : pipeline par étapes, sociétés, tâches, chiffres ; exports CSV (leads, sociétés, contacts, opportunités) avec le serveur.
 - **Suivi** : journal de toutes les décisions et rapport d'activité.
@@ -34,7 +37,7 @@ La prospection automatisée envoie beaucoup et mal : messages génériques, chif
 
 ## Ce que contient ce dépôt
 
-L'**interface** complète et un **moteur de démonstration embarqué** qui applique les mêmes règles que le serveur (statuts, file du jour, contrôle des brouillons, décisions nominatives, carence, opposition) sur un jeu de données fictif. Le serveur de production — collecte des signaux, enrichissement, vérification des adresses, envoi SMTP — n'est pas publié.
+L'**interface** complète et un **moteur de démonstration embarqué** qui applique les mêmes règles que le serveur (statuts, file du jour, contrôle des brouillons, décisions nominatives, carence, opposition) sur un jeu de données fictif ou sur les sociétés que vous importez. Le serveur de production — collecte des signaux, enrichissement, vérification des adresses, envoi SMTP — n'est pas publié.
 
 Le choix entre les deux se fait au démarrage : si la page embarque une graine de démonstration (`window.VIGIE_SEED`), chaque appel `api()` est servi par le moteur local ; sinon il part vers le serveur. Détail : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -62,8 +65,9 @@ src/
     01-base.js             état, statuts, file du jour, utilitaires
     02-messages.js … 11-evenements.js   accès aux données, rendu, gestes, leads, suivi, CRM, réglages
     12-moteur-demo.js      moteur embarqué : mêmes routes et mêmes règles que le serveur
-    13-demarrage.js
-dist/vigie.html            fichier construit, autonome (≈ 147 Ko)
+    13-import-export.js    import CSV, grille de score, brouillons, export
+    14-demarrage.js
+dist/vigie.html            fichier construit, autonome (≈ 162 Ko)
 scripts/  tests/  docs/
 ```
 
@@ -71,13 +75,14 @@ scripts/  tests/  docs/
 
 - **Une seule fonction `api()`** entre l'interface et les données : le moteur de démonstration implémente les mêmes routes (`/api/state`, `/api/lead/decision`, `/api/crm/board`…), ce qui permet de tester toute l'interface sans serveur.
 - **Contrôle des brouillons par règle, pas par confiance** : un nombre qui n'apparaît ni dans la source ni dans l'offre est un avertissement visible avant validation.
-- **Polices système** : aucune police embarquée, le fichier reste sous 150 Ko.
+- **Polices système** : aucune police embarquée, le fichier reste léger (≈ 162 Ko).
 
 ## Limites connues
 
-1. **Démonstration seulement** : le moteur embarqué rejoue un jeu fixe ; aucune collecte réelle, aucun envoi.
-2. **Serveur non publié** : la collecte, l'enrichissement et l'envoi ne sont pas dans ce dépôt.
-3. **Tests automatiques sur Chromium** (bureau et mobile émulé) ; Safari et Firefox ne sont pas couverts par la CI.
+1. **Aucune collecte, aucun envoi** : la démonstration note ce que vous lui donnez. Elle ne cherche pas de signaux et n'envoie pas d'e-mail.
+2. **Données dans un seul navigateur** : pensez à exporter.
+3. **Serveur non publié** : la collecte, l'enrichissement et l'envoi ne sont pas dans ce dépôt.
+4. **Tests automatiques sur Chromium** (bureau et mobile émulé) ; Safari et Firefox ne sont pas couverts par la CI.
 
 ## Sécurité et confidentialité
 

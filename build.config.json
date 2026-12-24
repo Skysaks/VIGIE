@@ -59,6 +59,48 @@
                 "wait": 1500
               }
             ]
+          },
+          {
+            "name": "importer ses sociétés, les noter, puis revenir à la démo",
+            "steps": [
+              {
+                "click": "[data-impopen]"
+              },
+              {
+                "click": "[data-impex]"
+              },
+              {
+                "click": "#importLeads [type=submit]",
+                "text": [
+                  "#main",
+                  "Atelier Rive"
+                ]
+              },
+              {
+                "text": [
+                  "#main .big",
+                  "100"
+                ]
+              },
+              {
+                "click": "[data-tab=leads]",
+                "text": [
+                  "#main",
+                  "Atelier Rive"
+                ]
+              },
+              {
+                "click": "#run",
+                "wait": 1500
+              },
+              {
+                "click": "[data-tab=today]",
+                "text": [
+                  "#main",
+                  "sociétés fictives"
+                ]
+              }
+            ]
           }
         ]
       },
